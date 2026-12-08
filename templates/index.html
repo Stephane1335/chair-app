@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chairs: Meshes & Market</title>
+  <meta name="description" content="CPS 5745 — ModelNet40 chair meshes alongside the IKEA Saudi Arabia furniture catalog.">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+  <!-- Three.js (ES modules) resolved through an import map -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+  <!-- D3.js v7 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <p class="eyebrow">CPS 5745 · Data Visualization · Meshes and Related Data</p>
+      <h1>Chairs, two ways: 3D geometry and the real market</h1>
+      <p class="lede">
+        Five <strong>ModelNet40</strong> chair meshes show what a chair <em>is</em> as geometry: synthetic
+        CAD models in <strong>unitless</strong> coordinates. The <strong>IKEA Saudi Arabia</strong> catalog shows
+        what chairs <em>are</em> in the market: real products with physical dimensions in <strong>cm</strong> and
+        prices in <strong>SAR</strong>. The two sources share a theme (the chair) but no rows. No mesh is
+        matched to an IKEA product, and mesh coordinates are never converted to centimetres.
+      </p>
+      <p class="sources">
+        Sources:
+        <a href="https://modelnet.cs.princeton.edu/" target="_blank" rel="noopener">ModelNet40 (Princeton)</a>
+        ·
+        <a href="https://www.kaggle.com/datasets/ahmedkallam/ikea-sa-furniture-web-scraping" target="_blank" rel="noopener">IKEA SA Furniture (Kaggle)</a>
+      </p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- ================= 3D VIEWER ================= -->
+    <section class="panel viewer-panel" aria-labelledby="viewer-title">
+      <div class="panel-head">
+        <h2 id="viewer-title">ModelNet40 chair viewer</h2>
+        <div class="controls">
+          <label class="field">
+            <span>Mesh</span>
+            <select id="mesh-select" aria-label="Select chair mesh"></select>
+          </label>
+          <label class="check"><input type="checkbox" id="toggle-wireframe"> Wireframe</label>
+          <label class="check"><input type="checkbox" id="toggle-rotate" checked> Auto-rotate</label>
+          <button type="button" id="reset-view" class="btn">Reset view</button>
+        </div>
+      </div>
+
+      <div class="viewer-grid">
+        <div class="viewer-stage">
+          <div id="viewer3d" role="img" aria-label="Interactive 3D chair mesh"></div>
+          <p class="hint">Drag to rotate · scroll to zoom · right-drag to pan</p>
+          <div id="viewer-status" class="status" aria-live="polite">Loading mesh…</div>
+        </div>
+
+        <aside class="measure-card" aria-labelledby="measure-title">
+          <h3 id="measure-title">Geometric measurements</h3>
+          <dl id="mesh-stats" class="stats">
+            <div><dt>object_id</dt><dd data-k="object_id">—</dd></div>
+            <div><dt>object_path</dt><dd data-k="object_path" class="mono">—</dd></div>
+            <div><dt>split</dt><dd data-k="split">—</dd></div>
+            <div><dt>Vertices</dt><dd data-k="vertex_count" class="num">—</dd></div>
+            <div><dt>Faces (triangles)</dt><dd data-k="face_count" class="num">—</dd></div>
+            <div><dt>Bounding box<br><span class="muted">X × Y × Z</span></dt><dd data-k="bounding_box" class="num">—</dd></div>
+            <div><dt>Watertight</dt><dd data-k="is_watertight">—</dd></div>
+          </dl>
+          <p class="unit-note">
+            Bounding box values are <strong>unitless ModelNet coordinates</strong>. They describe proportions
+            only and do not correspond to IKEA's centimetre measurements below.
+          </p>
+          <p class="unit-note muted">
+            Watertight = every edge shared by exactly two triangles, after merging duplicate vertices.
+            Z is the up axis in the source files.
+          </p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================= FILTERS ================= -->
+    <section class="panel filters" aria-label="IKEA chart filters">
+      <h2 class="filters-title">IKEA Saudi Arabia catalog</h2>
+      <div class="controls">
+        <label class="field">
+          <span>Category</span>
+          <select id="filter-category"></select>
+        </label>
+        <label class="field">
+          <span>Other colors available</span>
+          <select id="filter-colors">
+            <option value="All">All</option>
+            <option value="Yes">Yes</option>
+            <option value="No">No</option>
+          </select>
+        </label>
+        <label class="field" id="metric-field">
+          <span>Bar metric (all categories)</span>
+          <select id="bar-metric">
+            <option value="avg">Average price (SAR)</option>
+            <option value="count">Item count</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="log-price"> Log price axis (scatter)</label>
+      </div>
+      <p id="filter-summary" class="summary" aria-live="polite"></p>
+    </section>
+
+    <!-- ================= CHARTS ================= -->
+    <div class="chart-grid">
+      <section class="panel" aria-labelledby="bar-title">
+        <h2 id="bar-title" class="chart-title">—</h2>
+        <p id="bar-sub" class="chart-sub"></p>
+        <div id="bar-chart" class="chart"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="scatter-title">
+        <h2 id="scatter-title" class="chart-title">Height vs. price</h2>
+        <p id="scatter-sub" class="chart-sub"></p>
+        <div id="scatter-legend" class="legend" aria-label="Legend"></div>
+        <div id="scatter-chart" class="chart"></div>
+      </section>
+    </div>
+
+    <!-- Table view of the currently filtered rows (accessibility + inspection) -->
+    <section class="panel">
+      <details>
+        <summary>View filtered rows as a table</summary>
+        <div class="table-wrap">
+          <table id="data-table">
+            <thead>
+              <tr><th>Name</th><th>Category</th><th class="num">Price (SAR)</th>
+                <th class="num">W × D × H (cm)</th><th>Other colors</th><th>Discount</th><th>Designer</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <!-- ================= DATA DOCUMENTATION ================= -->
+    <section class="panel docs" aria-labelledby="docs-title">
+      <h2 id="docs-title">Data documentation</h2>
+      <div class="docs-grid">
+        <div>
+          <h3>ModelNet40 meshes</h3>
+          <ul>
+            <li>5 chair meshes exported from the ModelNet40 OFF files to JSON (vertices + triangles).</li>
+            <li>Matched to <code>metadata_modelnet40.csv</code> by <code>object_id</code> for split and path.</li>
+            <li id="mesh-note">ModelNet40 coordinates are normalized/unitless and do not represent real-world physical dimensions.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 id="ikea-title">IKEA dataset</h3>
+          <dl id="ikea-meta" class="meta-list"></dl>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+
+  <footer class="wrap site-footer">CPS 5745 Data Visualization project · Flask + Three.js + D3.js v7</footer>
+
+  <script type="module" src="{{ url_for('static', filename='js/viewer3d.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+</body>
+</html>
